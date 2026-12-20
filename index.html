@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>芜芯 · Mobile OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Noto+Sans+SC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #16060f;
+      --pink-main: #f472b6;
+      --pink-light: #fbcfe8;
+      --pink-deep: #be185d;
+      --text-main: #fff5f9;
+      --text-sub: #f0bdd5;
+      --glass: rgba(48, 12, 32, 0.58);
+      --glass-border: rgba(249, 168, 212, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-main);
+    }
+
+    /* Flowing pink background behind phone frame & full screen */
+    .bg-flow {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(236, 72, 153, 0.42), transparent 48%),
+        radial-gradient(circle at 82% 75%, rgba(244, 114, 182, 0.38), transparent 50%),
+        linear-gradient(135deg, #1b0713 0%, #3b0f28 38%, #220918 68%, #4d1333 100%);
+      background-size: 180% 180%;
+      animation: pinkFlow 16s ease-in-out infinite alternate;
+    }
+
+    @keyframes pinkFlow {
+      0% { background-position: 0% 20%; }
+      50% { background-position: 100% 70%; }
+      100% { background-position: 30% 100%; }
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: padding 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stage.is-fullscreen {
+      padding: 0;
+    }
+
+    /* Phone Shell */
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: 390px;
+      height: 100%;
+      max-height: 800px;
+      border-radius: 44px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(244, 114, 182, 0.36), transparent 52%),
+        radial-gradient(circle at 85% 85%, rgba(219, 39, 119, 0.36), transparent 55%),
+        linear-gradient(160deg, #210917 0%, #3f102b 45%, #16060f 100%);
+      background-size: 170% 170%;
+      animation: pinkFlow 14s ease-in-out infinite alternate;
+      border: 8px solid #2b0d1f;
+      box-shadow:
+        0 0 0 1px rgba(249, 168, 212, 0.32),
+        0 30px 80px rgba(0, 0, 0, 0.72),
+        0 0 50px rgba(236, 72, 153, 0.3);
+      display: flex;
+      flex-direction: column;
+      transition:
+        max-width 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+        max-height 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+        border-width 0.5s ease,
+        box-shadow 0.6s ease;
+    }
+
+    .stage.is-fullscreen .phone-frame {
+      max-width: 100vw;
+      max-height: 100vh;
+      border-radius: 0;
+      border-width: 0;
+      box-shadow: none;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: rgba(255, 245, 249, 0.94);
+    }
+
+    .dynamic-island {
+      width: 96px;
+      height: 24px;
+      background: rgba(18, 4, 12, 0.92);
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.68rem;
+      color: #fbcfe8;
+      border: 1px solid rgba(249, 168, 212, 0.2);
+    }
+
+    .island-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f472b6;
+      box-shadow: 0 0 8px #f472b6;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+    }
+
+    /* Screens */
+    .screen {
+      position: absolute;
+      inset: 0;
+      padding-top: 48px;
+      display: flex;
+      flex-direction: column;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.96);
+    }
+
+    /* 1. Language Greeting Screen */
+    #langScreen {
+      justify-content: space-between;
+      align-items: center;
+      padding: 64px 26px 40px;
+      text-align: center;
+    }
+
+    .hello-stack {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(236, 72, 153, 0.24);
+      border: 1px solid rgba(249, 168, 212, 0.42);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #fce7f3;
+      margin-bottom: 14px;
+    }
+
+    .hello-main {
+      font-size: 2.8rem;
+      font-weight: 900;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #fff 10%, #fce7f3 55%, #f472b6 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      min-height: 60px;
+      transition: opacity 0.3s ease;
+    }
+
+    .hello-sub {
+      font-size: 0.95rem;
+      color: var(--text-sub);
+      letter-spacing: 0.04em;
+    }
+
+    .lang-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: auto;
+      margin-bottom: 20px;
+    }
+
+    .lang-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-radius: 20px;
+      background: rgba(58, 16, 40, 0.68);
+      border: 1px solid rgba(249, 168, 212, 0.3);
+      color: #fff5f9;
+      font-family: inherit;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      transition: all 0.25s ease;
+    }
+
+    .lang-option:hover,
+    .lang-option:active {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.48), rgba(190, 24, 93, 0.55));
+      border-color: rgba(252, 231, 243, 0.65);
+      transform: translateY(-2px);
+    }
+
+    .lang-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .lang-greeting {
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .lang-label {
+      font-size: 0.78rem;
+      color: var(--text-sub);
+    }
+
+    .lang-arrow {
+      font-size: 1.2rem;
+      color: #fbcfe8;
+    }
+
+    /* 2. Fullscreen Mobile Desktop Home Screen */
+    #homeScreen {
+      justify-content: space-between;
+      align-items: center;
+      padding: 58px 22px 26px;
+    }
+
+    .home-inner {
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .home-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .home-clock {
+      font-size: 3.1rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: #fff5f9;
+      text-shadow: 0 8px 28px rgba(236, 72, 153, 0.45);
+    }
+
+    .home-date {
+      font-size: 0.86rem;
+      color: #fce7f3;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    .home-greeting-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(249, 168, 212, 0.34);
+      font-size: 0.76rem;
+      color: #fdf2f8;
+    }
+
+    /* App Icon Grid (2x2 balanced layout for 4 items) */
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 32px 20px;
+      justify-items: center;
+      max-width: 280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 8px 4px;
+    }
+
+    .app-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: #fff5f9;
+      background: none;
+      border: none;
+      font-family: inherit;
+      cursor: pointer;
+      width: 96px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-item:active {
+      transform: scale(0.9);
+    }
+
+    .app-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .app-icon svg {
+      width: 34px;
+      height: 34px;
+    }
+
+    .icon-yt {
+      background: linear-gradient(145deg, #f472b6, #db2777);
+      color: #ffffff;
+    }
+
+    .icon-x {
+      background: linear-gradient(145deg, #3b1028, #1a0712);
+      border: 1px solid rgba(249, 168, 212, 0.38);
+      color: #ffffff;
+    }
+
+    .icon-xhs {
+      background: linear-gradient(145deg, #fb7185, #e11d48);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.94rem;
+      letter-spacing: -0.02em;
+    }
+
+    /* Folder Icon for Gallery */
+    .icon-folder {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(252, 231, 243, 0.42);
+      backdrop-filter: blur(14px);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 4px;
+      padding: 8px;
+    }
+
+    .folder-mini {
+      border-radius: 5px;
+      background: linear-gradient(135deg, #f9a8d4, #be185d);
+      font-size: 0.56rem;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .folder-mini.m-count {
+      background: rgba(0, 0, 0, 0.4);
+      color: #fce7f3;
+    }
+
+    .app-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Bottom Dock */
+    .dock {
+      margin-top: auto;
+      padding: 12px 16px;
+      border-radius: 26px;
+      background: rgba(45, 10, 30, 0.65);
+      border: 1px solid rgba(249, 168, 212, 0.3);
+      backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 8px;
+    }
+
+    .dock-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      border: 1px solid rgba(249, 168, 212, 0.32);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(236, 72, 153, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .home-indicator {
+      width: 126px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 245, 249, 0.42);
+      margin: 14px auto 0;
+    }
+
+    /* 3. Ad-style Popup Modal for Gallery */
+    .ad-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(20, 4, 14, 0.8);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+
+    .ad-overlay.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    .ad-card {
+      position: relative;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #240819;
+      border: 1px solid rgba(249, 168, 212, 0.48);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82), 0 0 36px rgba(236, 72, 153, 0.35);
+      transform: scale(0.88) translateY(18px);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ad-overlay.open .ad-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .ad-top-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ad-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(24, 6, 16, 0.72);
+      border: 1px solid rgba(249, 168, 212, 0.45);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fce7f3;
+      letter-spacing: 0.04em;
+    }
+
+    .ad-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(24, 6, 16, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ad-close:hover {
+      background: #db2777;
+    }
+
+    .ad-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: linear-gradient(145deg, #3f102b, #1a0612);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .ad-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .ad-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      gap: 10px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(244, 114, 182, 0.38), transparent 60%),
+        linear-gradient(155deg, #3b0f28, #16060f);
+    }
+
+    .ad-fallback-name {
+      font-size: 3rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, #fff, #f472b6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .ad-fallback-hint {
+      font-size: 0.82rem;
+      color: #fce7f3;
+      max-width: 240px;
+      line-height: 1.5;
+    }
+
+    .ad-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #1f0715;
+      border-top: 1px solid rgba(249, 168, 212, 0.22);
+    }
+
+    .ad-nav-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(249, 168, 212, 0.4);
+      background: rgba(236, 72, 153, 0.22);
+      color: #fff5f9;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ad-nav-btn:hover {
+      background: #db2777;
+    }
+
+    .ad-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .ad-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .ad-dot.active {
+      width: 18px;
+      border-radius: 999px;
+      background: #f472b6;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-flow" aria-hidden="true"></div>
+
+  <div class="stage" id="stage">
+    <main class="phone-frame" aria-label="芜芯 Mobile Website">
+      <!-- Status Bar -->
+      <div class="status-bar">
+        <span id="statusTime">12:00</span>
+        <div class="dynamic-island">
+          <span class="island-dot"></span>
+          <span>芜芯</span>
+        </div>
+        <div class="status-icons">
+          <span>5G</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <!-- Screen 1: Language Selection Greeting -->
+      <section class="screen" id="langScreen">
+        <div class="hello-stack">
+          <div class="brand-badge">芜芯 · Welcome</div>
+          <div class="hello-main" id="helloCycle">你好</div>
+          <p class="hello-sub">こんにちは · Hello · 选择你的语言</p>
+        </div>
+
+        <div class="lang-list">
+          <button type="button" class="lang-option" onclick="enterHome('zh')">
+            <div class="lang-left">
+              <span class="lang-greeting">你好</span>
+              <span class="lang-label">简体中文 · Chinese</span>
+            </div>
+            <span class="lang-arrow">→</span>
+          </button>
+
+          <button type="button" class="lang-option" onclick="enterHome('ja')">
+            <div class="lang-left">
+              <span class="lang-greeting">こんにちは</span>
+              <span class="lang-label">日本語 · Japanese</span>
+            </div>
+            <span class="lang-arrow">→</span>
+          </button>
+
+          <button type="button" class="lang-option" onclick="enterHome('en')">
+            <div class="lang-left">
+              <span class="lang-greeting">Hello</span>
+              <span class="lang-label">English · 英语</span>
+            </div>
+            <span class="lang-arrow">→</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Screen 2: Fullscreen Desktop Home Screen -->
+      <section class="screen hidden" id="homeScreen">
+        <div class="home-inner">
+          <div class="home-header">
+            <div class="home-clock" id="homeClock">12:00</div>
+            <div class="home-date" id="homeDate">芜芯 OS</div>
+            <div class="home-greeting-pill" id="homeGreetingPill">你好 · 芜芯</div>
+          </div>
+
+          <div class="app-grid">
+            <!-- YouTube -->
+            <a class="app-item" href="https://youtube.com/channel/UCmLh8ir7jDeg49yQIZWA6Xg?si=sDweqobnQ4vKSSJv" target="_blank" rel="noopener noreferrer">
+              <div class="app-icon icon-yt" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 12 0 12 0s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                </svg>
+              </div>
+              <span class="app-label">YouTube</span>
+            </a>
+
+            <!-- X -->
+            <a class="app-item" href="https://x.com/wuxinha" target="_blank" rel="noopener noreferrer">
+              <div class="app-icon icon-x" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                </svg>
+              </div>
+              <span class="app-label">X</span>
+            </a>
+
+            <!-- Xiaohongshu -->
+            <a class="app-item" href="https://xhslink.com/o/OGC8D8ukpL" target="_blank" rel="noopener noreferrer">
+              <div class="app-icon icon-xhs" aria-hidden="true">小红书</div>
+              <span class="app-label" id="labelXhs">小红书</span>
+            </a>
+
+            <!-- Image Gallery Folder (p1, p2, p3) -->
+            <button type="button" class="app-item" onclick="openGalleryAd(0)">
+              <div class="app-icon icon-folder" aria-hidden="true">
+                <div class="folder-mini" style="background-image:url('p1.jpg')">p1</div>
+                <div class="folder-mini" style="background-image:url('p2.jpg')">p2</div>
+                <div class="folder-mini" style="background-image:url('p3.jpg')">p3</div>
+                <div class="folder-mini m-count">3</div>
+              </div>
+              <span class="app-label" id="labelGallery">图片集</span>
+            </button>
+          </div>
+
+          <!-- Bottom Dock -->
+          <div>
+            <div class="dock">
+              <button type="button" class="dock-btn" onclick="backToLang()" title="切换语言 / Back to Phone">🌐</button>
+              <button type="button" class="dock-btn" onclick="openGalleryAd(0)" title="图片集">🖼️</button>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ad-style Popup Modal for Gallery -->
+  <div class="ad-overlay" id="adOverlay" onclick="handleAdBackdrop(event)">
+    <div class="ad-card" role="dialog" aria-modal="true" aria-label="Image Gallery">
+      <div class="ad-top-bar">
+        <span class="ad-badge" id="adBadge">p1 · 1 / 3</span>
+        <button type="button" class="ad-close" onclick="closeGalleryAd()" aria-label="Close">✕</button>
+      </div>
+      <div class="ad-stage">
+        <img id="adImage" src="p1.jpg" alt="p1" onload="hideFallback()" onerror="showFallback()" />
+        <div class="ad-fallback" id="adFallback">
+          <div class="ad-fallback-name" id="adFallbackName">p1</div>
+          <div class="ad-fallback-hint" id="adFallbackHint">
+            将你的图片命名为 <strong>p1.jpg</strong>（或 png / webp）放在与 index.html 同一目录下即可自动显示
+          </div>
+        </div>
+      </div>
+      <div class="ad-controls">
+        <button type="button" class="ad-nav-btn" onclick="stepGallery(-1)" id="btnPrev">← 上一张</button>
+        <div class="ad-dots">
+          <span class="ad-dot active" onclick="openGalleryAd(0)"></span>
+          <span class="ad-dot" onclick="openGalleryAd(1)"></span>
+          <span class="ad-dot" onclick="openGalleryAd(2)"></span>
+        </div>
+        <button type="button" class="ad-nav-btn" onclick="stepGallery(1)" id="btnNext">下一张 →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      zh: {
+        greeting: '你好 · 芜芯',
+        xhs: '小红书',
+        gallery: '图片集',
+        prev: '← 上一张',
+        next: '下一张 →',
+        hint: (name) => `将你的图片命名为 <strong>${name}.jpg</strong> 放在与 index.html 同目录下即可自动显示`
+      },
+      ja: {
+        greeting: 'こんにちは · 芜芯',
+        xhs: '小紅書',
+        gallery: '画像フォルダ',
+        prev: '← 前へ',
+        next: '次へ →',
+        hint: (name) => `<strong>${name}.jpg</strong> を index.html と同じフォルダに配置すると自動表示されます`
+      },
+      en: {
+        greeting: 'Hello · 芜芯',
+        xhs: 'RED',
+        gallery: 'Gallery',
+        prev: '← Prev',
+        next: 'Next →',
+        hint: (name) => `Place <strong>${name}.jpg</strong> in the same folder as index.html to display it here`
+      }
+    };
+
+    const GALLERY_ITEMS = [
+      { name: 'p1', candidates: ['p1.jpg', 'p1.png', 'p1.webp'] },
+      { name: 'p2', candidates: ['p2.jpg', 'p2.png', 'p2.webp'] },
+      { name: 'p3', candidates: ['p3.jpg', 'p3.png', 'p3.webp'] }
+    ];
+
+    let currentLang = 'zh';
+    let currentIndex = 0;
+    let candidateIdx = 0;
+
+    // Cycle greeting text on welcome screen
+    const greetings = ['你好', 'こんにちは', 'Hello'];
+    let gIdx = 0;
+    setInterval(() => {
+      gIdx = (gIdx + 1) % greetings.length;
+      const el = document.getElementById('helloCycle');
+      el.style.opacity = '0';
+      setTimeout(() => {
+        el.textContent = greetings[gIdx];
+        el.style.opacity = '1';
+      }, 220);
+    }, 2400);
+
+    // Live clock
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const timeStr = `${hh}:${mm}`;
+      document.getElementById('statusTime').textContent = timeStr;
+      document.getElementById('homeClock').textContent = timeStr;
+      const y = now.getFullYear();
+      const mo = now.getMonth() + 1;
+      const d = now.getDate();
+      document.getElementById('homeDate').textContent = `${y}/${mo}/${d} · 芜芯`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    function enterHome(lang) {
+      currentLang = I18N[lang] ? lang : 'zh';
+      const t = I18N[currentLang];
+      document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : currentLang === 'ja' ? 'ja' : 'en';
+      document.getElementById('homeGreetingPill').textContent = t.greeting;
+      document.getElementById('labelXhs').textContent = t.xhs;
+      document.getElementById('labelGallery').textContent = t.gallery;
+      document.getElementById('btnPrev').textContent = t.prev;
+      document.getElementById('btnNext').textContent = t.next;
+
+      document.getElementById('stage').classList.add('is-fullscreen');
+      document.getElementById('langScreen').classList.add('hidden');
+      document.getElementById('homeScreen').classList.remove('hidden');
+    }
+
+    function backToLang() {
+      document.getElementById('stage').classList.remove('is-fullscreen');
+      document.getElementById('homeScreen').classList.add('hidden');
+      document.getElementById('langScreen').classList.remove('hidden');
+    }
+
+    // Gallery Ad Popup Logic
+    function openGalleryAd(idx) {
+      currentIndex = (idx + GALLERY_ITEMS.length) % GALLERY_ITEMS.length;
+      candidateIdx = 0;
+      renderGallerySlide();
+      document.getElementById('adOverlay').classList.add('open');
+    }
+
+    function renderGallerySlide() {
+      const item = GALLERY_ITEMS[currentIndex];
+      const imgEl = document.getElementById('adImage');
+      document.getElementById('adBadge').textContent = `${item.name} · ${currentIndex + 1} / ${GALLERY_ITEMS.length}`;
+      document.getElementById('adFallbackName').textContent = item.name;
+      document.getElementById('adFallbackHint').innerHTML = I18N[currentLang].hint(item.name);
+
+      document.querySelectorAll('.ad-dot').forEach((d, i) => {
+        d.classList.toggle('active', i === currentIndex);
+      });
+
+      document.getElementById('adFallback').style.display = 'none';
+      imgEl.style.display = 'block';
+      imgEl.alt = item.name;
+      imgEl.src = item.candidates[candidateIdx];
+    }
+
+    function hideFallback() {
+      document.getElementById('adFallback').style.display = 'none';
+      document.getElementById('adImage').style.display = 'block';
+    }
+
+    function showFallback() {
+      const item = GALLERY_ITEMS[currentIndex];
+      candidateIdx++;
+      if (candidateIdx < item.candidates.length) {
+        document.getElementById('adImage').src = item.candidates[candidateIdx];
+        return;
+      }
+      document.getElementById('adImage').style.display = 'none';
+      document.getElementById('adFallback').style.display = 'flex';
+    }
+
+    function stepGallery(delta) {
+      openGalleryAd(currentIndex + delta);
+    }
+
+    function closeGalleryAd() {
+      document.getElementById('adOverlay').classList.remove('open');
+    }
+
+    function handleAdBackdrop(e) {
+      if (e.target.id === 'adOverlay') {
+        closeGalleryAd();
+      }
+    }
+  </script>
+</body>
+</html>
